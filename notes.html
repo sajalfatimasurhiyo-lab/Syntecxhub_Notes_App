@@ -1,0 +1,305 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Syntecxhub Notes App</title>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        /* ==========================================
+           CSS STYLES (Embedded)
+           ========================================== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            color: #333;
+            padding: 30px 20px;
+        }
+
+        .app-container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .app-header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .app-header h1 {
+            font-size: 2.5rem;
+            font-weight: 700;
+            letter-spacing: 1px;
+            color: #2d3436;
+        }
+
+        .hub-text {
+            color: #6c5ce7;
+        }
+
+        .tagline {
+            font-size: 0.95rem;
+            color: #636e72;
+            margin-top: 5px;
+        }
+
+        /* Form Container Styles */
+        .note-form {
+            background: white;
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-bottom: 40px;
+        }
+
+        .note-form textarea {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #eee;
+            border-radius: 12px;
+            outline: none;
+            font-size: 1rem;
+            resize: vertical;
+            transition: border-color 0.3s ease;
+        }
+
+        .note-form textarea:focus {
+            border-color: #6c5ce7;
+        }
+
+        .save-btn {
+            background-color: #6c5ce7;
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 1rem;
+            font-weight: 600;
+            border-radius: 10px;
+            cursor: pointer;
+            align-self: flex-end;
+            transition: background 0.3s ease;
+        }
+
+        .save-btn:hover {
+            background-color: #5a4bcf;
+        }
+
+        /* Notes Grid Dashboard Layout */
+        .notes-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 20px;
+        }
+
+        .empty-message {
+            grid-column: 1 / -1;
+            text-align: center;
+            color: #7f8c8d;
+            font-style: italic;
+            margin-top: 20px;
+        }
+
+        .note-card {
+            background: #fff;
+            border-left: 5px solid #6c5ce7;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.04);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            min-height: 180px;
+            word-wrap: break-word;
+            transition: transform 0.2s ease;
+        }
+
+        .note-card:hover {
+            transform: translateY(-3px);
+        }
+
+        .note-text {
+            font-size: 0.95rem;
+            line-height: 1.5;
+            color: #2d3436;
+            white-space: pre-wrap;
+        }
+
+        .note-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 15px;
+            padding-top: 10px;
+            border-top: 1px solid #f5f5f5;
+        }
+
+        .note-date {
+            font-size: 0.8rem;
+            color: #b2bec3;
+        }
+
+        .note-actions button {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+            margin-left: 8px;
+            opacity: 0.7;
+            transition: opacity 0.2s;
+        }
+
+        .note-actions button:hover {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <header class="app-header">
+            <h1>SYNTECX<span class="hub-text">HUB</span></h1>
+            <p class="tagline">Web Development Internship - Week 1 Task (Notes App)</p>
+        </header>
+
+        <main class="main-content">
+            <form id="note-form" class="note-form">
+                <textarea
+                    id="note-input"
+                    placeholder="Type your important note here..."
+                    rows="4"
+                    required
+                ></textarea>
+                <button type="submit" id="submit-btn" class="save-btn">➕ Add Note</button>
+            </form>
+
+            <div id="notes-grid" class="notes-grid">
+                </div>
+        </main>
+    </div>
+
+    <script>
+        // DOM Nodes Tracking
+        const noteForm = document.getElementById('note-form');
+        const noteInput = document.getElementById('note-input');
+        const submitBtn = document.getElementById('submit-btn');
+        const notesGrid = document.getElementById('notes-grid');
+
+        // Application Global Array State
+        let notes = JSON.parse(localStorage.getItem('syntecxhub_notes')) || [];
+        let editingId = null;
+
+        // Auto Focus setting when document loads up
+        window.addEventListener('DOMContentLoaded', () => {
+            noteInput.focus();
+            renderNotes();
+        });
+
+        // Add & Edit Handler Controller
+        noteForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            const noteText = noteInput.value.trim();
+            if (!noteText) return;
+
+            if (editingId !== null) {
+                // If App is in Editing state, update the array node item
+                notes = notes.map(note => {
+                    if (note.id === editingId) {
+                        return {
+                            ...note,
+                            text: noteText,
+                            date: new Date().toLocaleDateString()
+                        };
+                    }
+                    return note;
+                });
+                editingId = null;
+                submitBtn.innerHTML = '➕ Add Note';
+            } else {
+                // If App is in Regular structural flow, push a fresh item node
+                const newNote = {
+                    id: Date.now(),
+                    text: noteText,
+                    date: new Date().toLocaleDateString()
+                };
+                notes.unshift(newNote); // Newest items sit at top
+            }
+
+            saveToLocalStorage();
+            renderNotes();
+            
+            // Clean up textbox and shift visual focus back to box
+            noteForm.reset();
+            noteInput.focus();
+        });
+
+        // Loop array data inside DOM structural elements
+        function renderNotes() {
+            notesGrid.innerHTML = '';
+
+            if (notes.length === 0) {
+                notesGrid.innerHTML = `<p class="empty-message">No notes saved yet. Start typing above!</p>`;
+                return;
+            }
+
+            notes.forEach(note => {
+                const noteCard = document.createElement('div');
+                noteCard.className = 'note-card';
+                
+                noteCard.innerHTML = `
+                    <p class="note-text">${escapeHTML(note.text)}</p>
+                    <div class="note-footer">
+                        <span class="note-date">${note.date}</span>
+                        <div class="note-actions">
+                            <button onclick="editNote(${note.id})" title="Edit Note">✏️</button>
+                            <button onclick="deleteNote(${note.id})" title="Delete Note">🗑️</button>
+                        </div>
+                    </div>
+                `;
+                
+                notesGrid.appendChild(noteCard);
+            });
+        }
+
+        // Action Logic: Delete Item Node
+        function deleteNote(id) {
+            notes = notes.filter(note => note.id !== id);
+            saveToLocalStorage();
+            renderNotes();
+            noteInput.focus();
+        }
+
+        // Action Logic: Move focus and pass context state parameters back to fields
+        function editNote(id) {
+            const noteToEdit = notes.find(note => note.id === id);
+            if (!noteToEdit) return;
+
+            noteInput.value = noteToEdit.text;
+            editingId = id;
+            submitBtn.innerHTML = '⚡ Update Note';
+            noteInput.focus(); // Shift browser visual pointer directly to textarea
+        }
+
+        // Local Storage communication handler
+        function saveToLocalStorage() {
+            localStorage.setItem('syntecxhub_notes', JSON.stringify(notes));
+        }
+
+        // Shield inputs from XSS Injection attacks (Security Best Practices)
+        function escapeHTML(str) {
+            return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        }
+    </script>
+</body>
+</html>
